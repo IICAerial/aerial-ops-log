@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Aerial Operations Log — VT-IIC</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VT-IIC" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --success: #059669;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --header-bg: #0f172a;
+      --header-text: #f8fafc;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    body.dark {
+      --bg: #0b1120;
+      --surface: #1e293b;
+      --surface-alt: #0f172a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --header-bg: #020617;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.2px; }
+    header .sub { font-size: 0.78rem; color: #94a3b8; }
+
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button, .btn {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { opacity: 0.92; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { opacity: 0.9; }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-alt); }
+    header .btn-outline { color: #e2e8f0; border-color: #334155; }
+    header .btn-outline:hover:not(:disabled) { background: #1e293b; }
+    .btn-sm { padding: 4px 8px; font-size: 0.76rem; }
+
+    .container { max-width: 1120px; margin: 20px auto; padding: 0 16px; }
+
+    .view-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .view-tab {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .view-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .step-btn {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 10px 8px;
+      text-align: center;
+      justify-content: center;
+      font-size: 0.82rem;
+    }
+
+    .step-btn.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--surface-alt);
+      box-shadow: inset 0 -3px 0 var(--primary);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    textarea { min-height: 70px; resize: vertical; }
+
+    .time-row { display: flex; gap: 6px; }
+    .time-row input { flex: 1; }
+
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .metric-box .label { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
+    .metric-box .value { font-size: 1.35rem; font-weight: 700; color: var(--primary); margin-top: 2px; }
+
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+    }
+
+    .step-section { display: none; }
+    .step-section.active { display: block; }
+
+    .footer-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 700px) {
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Daily Aerial Operations Log — VT-IIC</h1>
+    <div class="sub" id="activeFlightId">New Log • Unsaved</div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-outline" onclick="loadSampleData()">Load Sample</button>
+    <button class="btn-outline" onclick="copyTelegramSummary()">Copy Summary</button>
+    <button class="btn-success" onclick="exportCurrentExcel()">Export Excel</button>
+    <button class="btn-outline" onclick="toggleDarkMode()" id="darkBtn">Dark Mode</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="view-tabs">
+    <button class="view-tab active" id="tabForm" onclick="switchView('form')">Flight Log Entry</button>
+    <button class="view-tab" id="tabLogs" onclick="switchView('logs')">Saved Logs (<span id="savedCount">0</span>)</button>
+  </div>
+
+  <!-- FORM VIEW -->
+  <div id="viewForm">
+    <div class="stepper">
+      <button class="step-btn active" onclick="goToStep(1)">1. General</button>
+      <button class="step-btn" onclick="goToStep(2)">2. Timings</button>
+      <button class="step-btn" onclick="goToStep(3)">3. Survey Lines (<span id="lineCountBadge">0</span>)</button>
+      <button class="step-btn" onclick="goToStep(4)">4. Operational</button>
+      <button class="step-btn" onclick="goToStep(5)">5. Handover</button>
+    </div>
+
+    <!-- STEP 1: GENERAL DETAILS -->
+    <div class="card step-section active" id="step1">
+      <div class="card-title">1. General Details</div>
+      <div class="grid">
+        <div class="field">
+          <label>Date *</label>
+          <input type="date" id="date" onchange="updateFlightIdPreview()" />
+        </div>
+        <div class="field">
+          <label>Project / Job No. *</label>
+          <input type="text" id="projectNo" placeholder="e.g. PRJ-2026-04" oninput="updateFlightIdPreview()" />
+        </div>
+        <div class="field">
+          <label>Aircraft</label>
+          <input type="text" id="aircraft" placeholder="e.g. VT-IIC" value="VT-IIC" />
+        </div>
+        <div class="field">
+          <label>Pilot</label>
+          <input type="text" id="pilot" placeholder="Pilot name" />
+        </div>
+        <div class="field">
+          <label>Navigator / Operator</label>
+          <input type="text" id="navigator" placeholder="Navigator name" />
+        </div>
+        <div class="field">
+          <label>Sensor</label>
+          <input type="text" id="sensor" placeholder="e.g. Riegl VQ-1560 II / Phase One" />
+        </div>
+        <div class="field">
+          <label>Base / Airport</label>
+          <input type="text" id="baseAirport" placeholder="e.g. VOHY / Begumpet" />
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: FLIGHT TIMING DETAILS -->
+    <div class="card step-section" id="step2">
+      <div class="card-title">2. Flight Timing Details (HH:MM)</div>
+      <div class="metrics-bar">
+        <div class="metric-box">
+          <div class="label">Airborne Time (Take-off → Landing)</div>
+          <div class="value" id="airborneDisplay">00:00 (0.00 hrs)</div>
+        </div>
+        <div class="metric-box">
+          <div class="label">Block Time (Engine Start → Shutdown)</div>
+          <div class="value" id="blockDisplay">00:00 (0.00 hrs)</div>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label>Engine Start</label>
+          <div class="time-row">
+            <input type="time" id="engineStart" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('engineStart')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>System Start</label>
+          <div class="time-row">
+            <input type="time" id="systemStart" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('systemStart')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>System Ready</label>
+          <div class="time-row">
+            <input type="time" id="systemReady" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('systemReady')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Taxi</label>
+          <div class="time-row">
+            <input type="time" id="taxi" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('taxi')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Take-off</label>
+          <div class="time-row">
+            <input type="time" id="takeOff" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('takeOff')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Landing</label>
+          <div class="time-row">
+            <input type="time" id="landing" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('landing')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Engine Shutdown</label>
+          <div class="time-row">
+            <input type="time" id="engineShutdown" onchange="recalcTimes(true)" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('engineShutdown')">Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: SURVEY LINE DETAILS -->
+    <div class="card step-section" id="step3">
+      <div class="card-title">
+        <span>3. Survey Line Details</span>
+        <span class="badge">Each line exports as a separate Excel row</span>
+      </div>
+      <div class="grid">
+        <div class="field">
+          <label>Survey Line No. *</label>
+          <input type="text" id="slLineNo" placeholder="L001" />
+        </div>
+        <div class="field">
+          <label>Height AMSL</label>
+          <input type="text" id="slHeight" placeholder="5,200 ft" />
+        </div>
+        <div class="field">
+          <label>True CRS</label>
+          <input type="text" id="slCrs" placeholder="090°" />
+        </div>
+        <div class="field">
+          <label>Run No.</label>
+          <input type="text" id="slRunNo" placeholder="01" />
+        </div>
+        <div class="field">
+          <label>S Time</label>
+          <div class="time-row">
+            <input type="time" id="slStart" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('slStart')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>E Time</label>
+          <div class="time-row">
+            <input type="time" id="slEnd" />
+            <button class="btn-outline btn-sm" type="button" onclick="setNow('slEnd')">Now</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Scan Frequency</label>
+          <input type="text" id="slScanFreq" placeholder="80 Hz" />
+        </div>
+        <div class="field">
+          <label>PRF</label>
+          <input type="text" id="slPrf" placeholder="400 kHz" />
+        </div>
+        <div class="field">
+          <label>Remarks</label>
+          <input type="text" id="slRemarks" placeholder="Completed / Re-run needed" />
+        </div>
+      </div>
+      <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn-primary" type="button" id="addLineBtn" onclick="addOrUpdateSurveyLine()">+ Add Survey Line</button>
+        <button class="btn-outline" type="button" id="cancelEditLineBtn" style="display:none;" onclick="cancelLineEdit()">Cancel Edit</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Line No.</th>
+              <th>Height AMSL</th>
+              <th>True CRS</th>
+              <th>Run No.</th>
+              <th>S Time</th>
+              <th>E Time</th>
+              <th>Dur (min)</th>
+              <th>Scan Freq</th>
+              <th>PRF</th>
+              <th>Remarks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="surveyLinesTbody">
+            <tr><td colspan="11" style="text-align:center; color:var(--text-muted);">No survey lines added yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STEP 4: OPERATIONAL DETAILS -->
+    <div class="card step-section" id="step4">
+      <div class="card-title">4. Operational Details</div>
+      <div class="grid">
+        <div class="field">
+          <label>Planned Sorties</label>
+          <input type="number" id="plannedSorties" min="0" placeholder="e.g. 2" />
+        </div>
+        <div class="field">
+          <label>Completed Sorties</label>
+          <input type="number" id="completedSorties" min="0" placeholder="e.g. 2" />
+        </div>
+        <div class="field">
+          <label>Flying Hours (auto-synced from Airborne)</label>
+          <input type="number" step="0.01" id="flyingHours" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label>Survey Area Covered</label>
+          <input type="text" id="areaCovered" placeholder="e.g. 145 sq km" />
+        </div>
+        <div class="field">
+          <label>Weather</label>
+          <input type="text" id="weather" placeholder="e.g. CAVOK, Light haze, Wind 08 kt" />
+        </div>
+        <div class="field">
+          <label>Flight Status</label>
+          <select id="flightStatus">
+            <option value="Completed">Completed</option>
+            <option value="Partially Completed">Partially Completed</option>
+            <option value="Delayed">Delayed</option>
+            <option value="Cancelled">Cancelled</option>
+            <option value="Standby">Standby</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>Delay / Cancellation Reason</label>
+          <textarea id="delayReason" placeholder="ATC slot delay, cloud cover, visibility, etc."></textarea>
+        </div>
+        <div class="field full">
+          <label>Equipment Issues</label>
+          <textarea id="equipmentIssues" placeholder="None or describe sensor/IMU/GNSS/aircraft issues"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 5: DATA HANDOVER -->
+    <div class="card step-section" id="step5">
+      <div class="card-title">5. Data Handover</div>
+      <div class="grid">
+        <div class="field">
+          <label>Data Collection Status</label>
+          <select id="dataStatus">
+            <option value="Complete & Verified">Complete & Verified</option>
+            <option value="Complete - Pending QC">Complete - Pending QC</option>
+            <option value="Partial Data">Partial Data</option>
+            <option value="Re-flight Required">Re-flight Required</option>
+            <option value="No Data">No Data</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>HDD / SSD Handover</label>
+          <input type="text" id="hddHandover" placeholder="e.g. SSD-04 & Backup HDD-02" />
+        </div>
+        <div class="field">
+          <label>Handed Over To</label>
+          <input type="text" id="handedOverTo" placeholder="Name / QC Team" />
+        </div>
+        <div class="field full">
+          <label>Remarks</label>
+          <textarea id="handoverRemarks" placeholder="QC notes, base station RINEX status, etc."></textarea>
+        </div>
+        <div class="field full">
+          <label>Next-Day Plan</label>
+          <textarea id="nextDayPlan" placeholder="Remaining lines L015-L024, ETD 06:30 local"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-nav">
+      <div style="display:flex; gap:8px;">
+        <button class="btn-outline" id="prevBtn" onclick="changeStep(-1)">← Previous</button>
+        <button class="btn-outline" id="nextBtn" onclick="changeStep(1)">Next →</button>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn-outline" onclick="resetForm()">New Blank Log</button>
+        <button class="btn-primary" onclick="saveCurrentLog()">Save Log</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAVED LOGS VIEW -->
+  <div id="viewLogs" style="display:none;">
+    <div class="metrics-bar">
+      <div class="metric-box">
+        <div class="label">Total Saved Logs</div>
+        <div class="value" id="kpiLogs">0</div>
+      </div>
+      <div class="metric-box">
+        <div class="label">Total Flying Hours</div>
+        <div class="value" id="kpiHours">0.00</div>
+      </div>
+      <div class="metric-box">
+        <div class="label">Total Survey Lines</div>
+        <div class="value" id="kpiLines">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Saved Daily Logs</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="searchLogs" placeholder="Search project, aircraft, pilot..." oninput="renderSavedLogs()" style="width:230px;" />
+          <button class="btn-success" onclick="exportAllLogsExcel()">Export All to Excel</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Flight ID</th>
+              <th>Date</th>
+              <th>Project</th>
+              <th>Aircraft</th>
+              <th>Pilot</th>
+              <th>Lines</th>
+              <th>Fly Hrs</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="savedLogsTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const STORAGE_KEY = "daily_aerial_ops_logs_v1";
+  let currentStep = 1;
+  let editingLogId = null;
+  let editingLineIndex = null;
+  let surveyLines = [];
+
+  const formIds = [
+    "date", "projectNo", "aircraft", "pilot", "navigator", "sensor", "baseAirport",
+    "engineStart", "systemStart", "systemReady", "taxi", "takeOff", "landing", "engineShutdown",
+    "plannedSorties", "completedSorties", "flyingHours", "areaCovered", "weather",
+    "flightStatus", "delayReason", "equipmentIssues",
+    "dataStatus", "hddHandover", "handedOverTo", "handoverRemarks", "nextDayPlan"
+  ];
+
+  function getLocalDateStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function init() {
+    if (localStorage.getItem("aerial_dark_mode") === "1") {
+      document.body.classList.add("dark");
+      document.getElementById("darkBtn").textContent = "Light Mode";
+    }
+    document.getElementById("date").value = getLocalDateStr();
+    updateFlightIdPreview();
+    updateStepUI();
+    renderSavedLogs();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  function toggleDarkMode() {
+    const isDark = document.body.classList.toggle("dark");
+    localStorage.setItem("aerial_dark_mode", isDark ? "1" : "0");
+    document.getElementById("darkBtn").textContent = isDark ? "Light Mode" : "Dark Mode";
+  }
+
+  function switchView(view) {
+    document.getElementById("viewForm").style.display = view === "form" ? "block" : "none";
+    document.getElementById("viewLogs").style.display = view === "logs" ? "block" : "none";
+    document.getElementById("tabForm").classList.toggle("active", view === "form");
+    document.getElementById("tabLogs").classList.toggle("active", view === "logs");
+    if (view === "logs") renderSavedLogs();
+  }
+
+  function goToStep(step) {
+    currentStep = step;
+    updateStepUI();
+  }
+
+  function changeStep(delta) {
+    const next = currentStep + delta;
+    if (next >= 1 && next <= 5) {
+      currentStep = next;
+      updateStepUI();
+    }
+  }
+
+  function updateStepUI() {
+    for (let i = 1; i <= 5; i++) {
+      document.getElementById("step" + i).classList.toggle("active", i === currentStep);
+      document.querySelectorAll(".step-btn")[i - 1].classList.toggle("active", i === currentStep);
+    }
+    document.getElementById("prevBtn").disabled = currentStep === 1;
+    document.getElementById("nextBtn").disabled = currentStep === 5;
+  }
+
+  function setNow(fieldId) {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    document.getElementById(fieldId).value = `${hh}:${mm}`;
+    recalcTimes(true);
+  }
+
+  function diffMinutes(start, end) {
+    if (!start || !end) return null;
+    const [sh, sm] = start.split(":").map(Number);
+    const [eh, em] = end.split(":").map(Number);
+    let diff = (eh * 60 + em) - (sh * 60 + sm);
+    if (diff < 0) diff += 1440; // handles midnight rollover
+    return diff;
+  }
+
+  function formatDuration(mins) {
+    if (mins === null) return "00:00 (0.00 hrs)";
+    const h = String(Math.floor(mins / 60)).padStart(2, "0");
+    const m = String(mins % 60).padStart(2, "0");
+    const dec = (mins / 60).toFixed(2);
+    return `${h}:${m} (${dec} hrs)`;
+  }
+
+  function recalcTimes(syncFlyingHours = false) {
+    const airborne = diffMinutes(document.getElementById("takeOff").value, document.getElementById("landing").value);
+    const block = diffMinutes(document.getElementById("engineStart").value, document.getElementById("engineShutdown").value);
+    document.getElementById("airborneDisplay").textContent = formatDuration(airborne);
+    document.getElementById("blockDisplay").textContent = formatDuration(block);
+    if (syncFlyingHours && airborne !== null) {
+      document.getElementById("flyingHours").value = (airborne / 60).toFixed(2);
+    }
+  }
+
+  function sanitizeFilename(name) {
+    return String(name || "export").replace(/[^a-zA-Z0-9_-]/g, "_");
+  }
+
+  function generateFlightId() {
+    const date = document.getElementById("date").value || getLocalDateStr();
+    const proj = (document.getElementById("projectNo").value || "JOB").trim().replace(/[^a-zA-Z0-9_-]/g, "");
+    const suffix = String(Date.now()).slice(-4);
+    return `${date}_${proj}_${suffix}`;
+  }
+
+  function updateFlightIdPreview() {
+    const el = document.getElementById("activeFlightId");
+    if (editingLogId) {
+      el.textContent = `Editing: ${editingLogId}`;
+    } else {
+      const date = document.getElementById("date").value || "YYYY-MM-DD";
+      const proj = document.getElementById("projectNo").value.trim() || "JOB";
+      el.textContent = `Draft • ${date}_${proj}`;
+    }
+  }
+
+  function incrementLineNo(str) {
+    const match = str.match(/^(.*?)(\d+)$/);
+    if (!match) return "";
+    const prefix = match[1];
+    const numStr = match[2];
+    const nextNum = String(Number(numStr) + 1).padStart(numStr.length, "0");
+    return prefix + nextNum;
+  }
+
+  function addOrUpdateSurveyLine() {
+    const lineNo = document.getElementById("slLineNo").value.trim();
+    if (!lineNo) {
+      showToast("Enter a Survey Line No. first.");
+      return;
+    }
+
+    const entry = {
+      lineNo,
+      heightAmsl: document.getElementById("slHeight").value.trim(),
+      trueCrs: document.getElementById("slCrs").value.trim(),
+      runNo: document.getElementById("slRunNo").value.trim(),
+      sTime: document.getElementById("slStart").value,
+      eTime: document.getElementById("slEnd").value,
+      scanFreq: document.getElementById("slScanFreq").value.trim(),
+      prf: document.getElementById("slPrf").value.trim(),
+      remarks: document.getElementById("slRemarks").value.trim()
+    };
+
+    if (editingLineIndex !== null) {
+      surveyLines[editingLineIndex] = entry;
+      editingLineIndex = null;
+      document.getElementById("addLineBtn").textContent = "+ Add Survey Line";
+      document.getElementById("cancelEditLineBtn").style.display = "none";
+      showToast(`Updated line ${entry.lineNo}`);
+    } else {
+      surveyLines.push(entry);
+      showToast(`Added line ${entry.lineNo}`);
+    }
+
+    // Smart auto-increment & preserve Height, Scan Freq, PRF
+    document.getElementById("slLineNo").value = incrementLineNo(entry.lineNo);
+    document.getElementById("slStart").value = "";
+    document.getElementById("slEnd").value = "";
+    document.getElementById("slRemarks").value = "Completed";
+    renderSurveyLines();
+  }
+
+  function editSurveyLine(idx) {
+    const l = surveyLines[idx];
+    if (!l) return;
+    editingLineIndex = idx;
+    document.getElementById("slLineNo").value = l.lineNo;
+    document.getElementById("slHeight").value = l.heightAmsl;
+    document.getElementById("slCrs").value = l.trueCrs;
+    document.getElementById("slRunNo").value = l.runNo;
+    document.getElementById("slStart").value = l.sTime;
+    document.getElementById("slEnd").value = l.eTime;
+    document.getElementById("slScanFreq").value = l.scanFreq;
+    document.getElementById("slPrf").value = l.prf;
+    document.getElementById("slRemarks").value = l.remarks;
+    document.getElementById("addLineBtn").textContent = "Update Survey Line";
+    document.getElementById("cancelEditLineBtn").style.display = "inline-flex";
+  }
+
+  function cancelLineEdit() {
+    editingLineIndex = null;
+    document.getElementById("addLineBtn").textContent = "+ Add Survey Line";
+    document.getElementById("cancelEditLineBtn").style.display = "none";
+    document.getElementById("slLineNo").value = "";
+  }
+
+  function deleteSurveyLine(idx) {
+    surveyLines.splice(idx, 1);
+    if (editingLineIndex === idx) {
+      cancelLineEdit();
+    } else if (editingLineIndex !== null && idx < editingLineIndex) {
+      editingLineIndex -= 1;
+    }
+    renderSurveyLines();
+  }
+
+  function renderSurveyLines() {
+    const tbody = document.getElementById("surveyLinesTbody");
+    document.getElementById("lineCountBadge").textContent = surveyLines.length;
+    if (!surveyLines.length) {
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:var(--text-muted);">No survey lines added yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = surveyLines.map((l, i) => {
+      const dur = diffMinutes(l.sTime, l.eTime);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(l.lineNo)}</strong></td>
+          <td>${escapeHtml(l.heightAmsl)}</td>
+          <td>${escapeHtml(l.trueCrs)}</td>
+          <td>${escapeHtml(l.runNo)}</td>
+          <td>${escapeHtml(l.sTime)}</td>
+          <td>${escapeHtml(l.eTime)}</td>
+          <td>${dur !== null ? dur : "-"}</td>
+          <td>${escapeHtml(l.scanFreq)}</td>
+          <td>${escapeHtml(l.prf)}</td>
+          <td>${escapeHtml(l.remarks)}</td>
+          <td>
+            <button class="btn-outline btn-sm" onclick="editSurveyLine(${i})">Edit</button>
+            <button class="btn-danger btn-sm" onclick="deleteSurveyLine(${i})">Del</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function collectFormData() {
+    const data = {};
+    formIds.forEach(id => data[id] = document.getElementById(id).value.trim());
+    const airborneMins = diffMinutes(data.takeOff, data.landing);
+    const blockMins = diffMinutes(data.engineStart, data.engineShutdown);
+    return {
+      flightId: editingLogId || generateFlightId(),
+      updatedAt: new Date().toISOString(),
+      ...data,
+      airborneHours: airborneMins !== null ? +(airborneMins / 60).toFixed(2) : 0,
+      blockHours: blockMins !== null ? +(blockMins / 60).toFixed(2) : 0,
+      surveyLines: [...surveyLines]
+    };
+  }
+
+  function getSavedLogs() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+    catch { return []; }
+  }
+
+  function saveLogsArray(logs) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+  }
+
+  function saveCurrentLog() {
+    const log = collectFormData();
+    if (!log.date || !log.projectNo) {
+      showToast("Please fill in Date and Project / Job No.");
+      goToStep(1);
+      return;
+    }
+    const logs = getSavedLogs();
+    const idx = logs.findIndex(x => x.flightId === log.flightId);
+    if (idx >= 0) logs[idx] = log;
+    else logs.unshift(log);
+    saveLogsArray(logs);
+    editingLogId = log.flightId;
+    updateFlightIdPreview();
+    renderSavedLogs();
+    showToast(`Saved log ${log.flightId}`);
+  }
+
+  function loadLogIntoForm(flightId, duplicate = false) {
+    const log = getSavedLogs().find(x => x.flightId === flightId);
+    if (!log) return;
+    formIds.forEach(id => {
+      document.getElementById(id).value = log[id] || "";
+    });
+    surveyLines = (log.surveyLines || []).map(l => ({ ...l }));
+    editingLogId = duplicate ? null : log.flightId;
+    cancelLineEdit();
+    if (duplicate) {
+      document.getElementById("date").value = getLocalDateStr();
+    }
+    recalcTimes(false);
+    renderSurveyLines();
+    updateFlightIdPreview();
+    switchView("form");
+    goToStep(1);
+    showToast(duplicate ? "Duplicated as new draft" : `Loaded ${flightId}`);
+  }
+
+  function deleteSavedLog(flightId) {
+    if (!confirm(`Delete log ${flightId}?`)) return;
+    const logs = getSavedLogs().filter(x => x.flightId !== flightId);
+    saveLogsArray(logs);
+    if (editingLogId === flightId) resetForm();
+    renderSavedLogs();
+    showToast("Log deleted");
+  }
+
+  function resetForm() {
+    formIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el.tagName === "SELECT") el.selectedIndex = 0;
+      else el.value = "";
+    });
+    document.getElementById("date").value = getLocalDateStr();
+    document.getElementById("aircraft").value = "VT-IIC";
+    ["slLineNo","slHeight","slCrs","slRunNo","slStart","slEnd","slScanFreq","slPrf","slRemarks"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+    surveyLines = [];
+    editingLogId = null;
+    cancelLineEdit();
+    recalcTimes(false);
+    renderSurveyLines();
+    updateFlightIdPreview();
+    goToStep(1);
+  }
+
+  function renderSavedLogs() {
+    const logs = getSavedLogs();
+    document.getElementById("savedCount").textContent = logs.length;
+
+    const totalHours = logs.reduce((s, l) => s + (parseFloat(l.flyingHours) || 0), 0);
+    const totalLines = logs.reduce((s, l) => s + (l.surveyLines ? l.surveyLines.length : 0), 0);
+    document.getElementById("kpiLogs").textContent = logs.length;
+    document.getElementById("kpiHours").textContent = totalHours.toFixed(2);
+    document.getElementById("kpiLines").textContent = totalLines;
+
+    const q = (document.getElementById("searchLogs")?.value || "").toLowerCase();
+    const filtered = logs.filter(l =>
+      [l.flightId, l.projectNo, l.aircraft, l.pilot, l.flightStatus, l.date]
+        .join(" ").toLowerCase().includes(q)
+    );
+
+    const tbody = document.getElementById("savedLogsTbody");
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--text-muted);">No saved logs found.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(l => `
+      <tr>
+        <td><strong>${escapeHtml(l.flightId)}</strong></td>
+        <td>${escapeHtml(l.date)}</td>
+        <td>${escapeHtml(l.projectNo)}</td>
+        <td>${escapeHtml(l.aircraft)}</td>
+        <td>${escapeHtml(l.pilot)}</td>
+        <td>${(l.surveyLines || []).length}</td>
+        <td>${escapeHtml(l.flyingHours || "0.00")}</td>
+        <td><span class="badge">${escapeHtml(l.flightStatus)}</span></td>
+        <td>
+          <button class="btn-outline btn-sm" data-id="${escapeHtml(l.flightId)}" onclick="loadLogIntoForm(this.dataset.id, false)">Edit</button>
+          <button class="btn-outline btn-sm" data-id="${escapeHtml(l.flightId)}" onclick="loadLogIntoForm(this.dataset.id, true)">Duplicate</button>
+          <button class="btn-danger btn-sm" data-id="${escapeHtml(l.flightId)}" onclick="deleteSavedLog(this.dataset.id)">Del</button>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  function autoFitCols(rows) {
+    if (!rows.length) return [];
+    const keys = Object.keys(rows[0]);
+    return keys.map(k => {
+      const maxLen = Math.max(
+        k.length,
+        ...rows.map(r => String(r[k] ?? "").length)
+      );
+      return { wch: Math.min(Math.max(maxLen + 2, 12), 40) };
+    });
+  }
+
+  function buildExcelWorkbook(logs) {
+    const flightRows = logs.map(l => ({
+      Flight_ID: l.flightId,
+      Date: l.date,
+      Project_Job_No: l.projectNo,
+      Aircraft: l.aircraft,
+      Pilot: l.pilot,
+      Navigator: l.navigator,
+      Sensor: l.sensor,
+      Base_Airport: l.baseAirport,
+      Engine_Start: l.engineStart,
+      System_Start: l.systemStart,
+      System_Ready: l.systemReady,
+      Taxi: l.taxi,
+      Take_Off: l.takeOff,
+      Landing: l.landing,
+      Engine_Shutdown: l.engineShutdown,
+      Airborne_Hours: l.airborneHours,
+      Block_Hours: l.blockHours,
+      Planned_Sorties: l.plannedSorties,
+      Completed_Sorties: l.completedSorties,
+      Flying_Hours: l.flyingHours,
+      Survey_Area_Covered: l.areaCovered,
+      Weather: l.weather,
+      Flight_Status: l.flightStatus,
+      Delay_Cancellation_Reason: l.delayReason,
+      Equipment_Issues: l.equipmentIssues,
+      Data_Collection_Status: l.dataStatus,
+      HDD_SSD_Handover: l.hddHandover,
+      Handed_Over_To: l.handedOverTo,
+      Handover_Remarks: l.handoverRemarks,
+      Next_Day_Plan: l.nextDayPlan,
+      Total_Survey_Lines: (l.surveyLines || []).length
+    }));
+
+    const lineRows = [];
+    logs.forEach(l => {
+      (l.surveyLines || []).forEach(sl => {
+        lineRows.push({
+          Flight_ID: l.flightId,
+          Date: l.date,
+          Project_Job_No: l.projectNo,
+          Survey_Line_No: sl.lineNo,
+          Height_AMSL: sl.heightAmsl,
+          True_CRS: sl.trueCrs,
+          Run_No: sl.runNo,
+          S_Time: sl.sTime,
+          E_Time: sl.eTime,
+          Duration_Min: diffMinutes(sl.sTime, sl.eTime) ?? "",
+          Scan_Frequency: sl.scanFreq,
+          PRF: sl.prf,
+          Remarks: sl.remarks
+        });
+      });
+    });
+
+    const wb = XLSX.utils.book_new();
+    const wsFlights = XLSX.utils.json_to_sheet(flightRows);
+    wsFlights["!cols"] = autoFitCols(flightRows);
+
+    const safeLineRows = lineRows.length ? lineRows : [{
+      Flight_ID: "", Date: "", Project_Job_No: "", Survey_Line_No: "",
+      Height_AMSL: "", True_CRS: "", Run_No: "", S_Time: "", E_Time: "",
+      Duration_Min: "", Scan_Frequency: "", PRF: "", Remarks: ""
+    }];
+    const wsLines = XLSX.utils.json_to_sheet(safeLineRows);
+    wsLines["!cols"] = autoFitCols(safeLineRows);
+
+    XLSX.utils.book_append_sheet(wb, wsFlights, "Daily_Flight_Log");
+    XLSX.utils.book_append_sheet(wb, wsLines, "Survey_Lines");
+    return wb;
+  }
+
+  function exportCurrentExcel() {
+    if (typeof XLSX === "undefined") {
+      showToast("SheetJS not cached yet — connect online once and reload.");
+      return;
+    }
+    const log = collectFormData();
+    const wb = buildExcelWorkbook([log]);
+    XLSX.writeFile(wb, `${sanitizeFilename(log.flightId)}.xlsx`);
+    showToast("Exported current log to Excel");
+  }
+
+  function exportAllLogsExcel() {
+    if (typeof XLSX === "undefined") {
+      showToast("SheetJS not cached yet — connect online once and reload.");
+      return;
+    }
+    const logs = getSavedLogs();
+    if (!logs.length) {
+      showToast("No saved logs to export.");
+      return;
+    }
+    const wb = buildExcelWorkbook(logs);
+    const today = getLocalDateStr();
+    XLSX.writeFile(wb, `Daily_Aerial_Ops_Logs_VT-IIC_${today}.xlsx`);
+    showToast(`Exported ${logs.length} logs to Excel`);
+  }
+
+  function fallbackCopyText(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand("copy");
+      showToast("Telegram/WhatsApp summary copied!");
+    } catch {
+      showToast("Copy failed — select and copy manually.");
+    }
+    document.body.removeChild(ta);
+  }
+
+  function copyTelegramSummary() {
+    const l = collectFormData();
+    const linesText = l.surveyLines.length
+      ? l.surveyLines.map(sl =>
+          `• ${sl.lineNo} | ${sl.heightAmsl} | CRS ${sl.trueCrs} | Run ${sl.runNo} | ${sl.sTime}-${sl.eTime} | ${sl.scanFreq} / ${sl.prf} (${sl.remarks})`
+        ).join("\n")
+      : "• None";
+
+    const msg = [
+      `✈️ *DAILY AERIAL OPERATIONS LOG*`,
+      `ID: ${l.flightId}`,
+      ``,
+      `*1. General Details*`,
+      `• Date: ${l.date}`,
+      `• Project / Job No.: ${l.projectNo}`,
+      `• Aircraft: ${l.aircraft}`,
+      `• Pilot: ${l.pilot} | Navigator: ${l.navigator}`,
+      `• Sensor: ${l.sensor} | Base: ${l.baseAirport}`,
+      ``,
+      `*2. Flight Timings*`,
+      `• Eng Start: ${l.engineStart} | Sys Start: ${l.systemStart} | Sys Ready: ${l.systemReady}`,
+      `• Taxi: ${l.taxi} | Take-off: ${l.takeOff} | Landing: ${l.landing} | Shutdown: ${l.engineShutdown}`,
+      `• Airborne: ${l.airborneHours} hrs | Block: ${l.blockHours} hrs`,
+      ``,
+      `*3. Survey Lines (${l.surveyLines.length})*`,
+      linesText,
+      ``,
+      `*4. Operational Details*`,
+      `• Sorties: ${l.completedSorties}/${l.plannedSorties} | Flying Hrs: ${l.flyingHours}`,
+      `• Area Covered: ${l.areaCovered} | Status: ${l.flightStatus}`,
+      `• Weather: ${l.weather}`,
+      `• Delay/Cancel: ${l.delayReason || "None"}`,
+      `• Equipment Issues: ${l.equipmentIssues || "None"}`,
+      ``,
+      `*5. Data Handover*`,
+      `• Status: ${l.dataStatus}`,
+      `• HDD/SSD: ${l.hddHandover} → ${l.handedOverTo}`,
+      `• Remarks: ${l.handoverRemarks || "None"}`,
+      `• Next-Day Plan: ${l.nextDayPlan || "TBD"}`
+    ].join("\n");
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).then(
+        () => showToast("Telegram/WhatsApp summary copied!"),
+        () => fallbackCopyText(msg)
+      );
+    } else {
+      fallbackCopyText(msg);
+    }
+  }
+
+  function loadSampleData() {
+    document.getElementById("date").value = getLocalDateStr();
+    document.getElementById("projectNo").value = "LIDAR-HYD-2026";
+    document.getElementById("aircraft").value = "VT-IIC";
+    document.getElementById("pilot").value = "Capt. R. Nair";
+    document.getElementById("navigator").value = "A. Verma";
+    document.getElementById("sensor").value = "Riegl VQ-1560 II-S";
+    document.getElementById("baseAirport").value = "VOHY / Begumpet";
+
+    document.getElementById("engineStart").value = "06:40";
+    document.getElementById("systemStart").value = "06:45";
+    document.getElementById("systemReady").value = "06:52";
+    document.getElementById("taxi").value = "06:55";
+    document.getElementById("takeOff").value = "07:02";
+    document.getElementById("landing").value = "09:48";
+    document.getElementById("engineShutdown").value = "09:56";
+
+    surveyLines = [
+      { lineNo: "L001", heightAmsl: "5,200 ft", trueCrs: "090°", runNo: "01", sTime: "07:15", eTime: "07:28", scanFreq: "80 Hz", prf: "400 kHz", remarks: "Completed" },
+      { lineNo: "L002", heightAmsl: "5,200 ft", trueCrs: "270°", runNo: "01", sTime: "07:34", eTime: "07:47", scanFreq: "80 Hz", prf: "400 kHz", remarks: "Completed" },
+      { lineNo: "L003", heightAmsl: "5,200 ft", trueCrs: "090°", runNo: "01", sTime: "07:53", eTime: "08:06", scanFreq: "80 Hz", prf: "400 kHz", remarks: "Completed" }
+    ];
+
+    document.getElementById("plannedSorties").value = "1";
+    document.getElementById("completedSorties").value = "1";
+    document.getElementById("areaCovered").value = "142 sq km";
+    document.getElementById("weather").value = "CAVOK, Vis 10km, Wind 07kt";
+    document.getElementById("flightStatus").value = "Completed";
+    document.getElementById("delayReason").value = "None";
+    document.getElementById("equipmentIssues").value = "None";
+
+    document.getElementById("dataStatus").value = "Complete & Verified";
+    document.getElementById("hddHandover").value = "SSD-04 + Backup HDD-02";
+    document.getElementById("handedOverTo").value = "S. Reddy (QC Lead)";
+    document.getElementById("handoverRemarks").value = "GNSS base station RINEX verified.";
+    document.getElementById("nextDayPlan").value = "Continue lines L004–L012, ETD 06:30.";
+
+    editingLogId = null;
+    cancelLineEdit();
+    recalcTimes(true);
+    renderSurveyLines();
+    updateFlightIdPreview();
+    showToast("Sample flight data loaded");
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  init();
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("Service worker registration failed:", err);
+      });
+    });
+  }
+
+  window.addEventListener("offline", () => showToast("Offline mode active — logs save locally"));
+  window.addEventListener("online", () => showToast("Back online"));
+</script>
+</body>
+</html>
