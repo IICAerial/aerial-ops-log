@@ -1,4 +1,4 @@
-const CACHE_NAME = "aerial-ops-log-v2";
+const CACHE_NAME = "aerial-ops-log-v5";
 const LOCAL_ASSETS = [
   "./",
   "./index.html",
@@ -7,16 +7,21 @@ const LOCAL_ASSETS = [
   "./icon-192.png",
   "./icon-512.png"
 ];
-const SHEETJS_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+const CDN_ASSETS = [
+  "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+  "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await cache.addAll(LOCAL_ASSETS);
-      try {
-        await cache.add(new Request(SHEETJS_URL, { mode: "no-cors" }));
-      } catch (err) {
-        console.warn("SheetJS could not be pre-cached:", err);
+      for (const url of CDN_ASSETS) {
+        try {
+          await cache.add(new Request(url, { mode: "no-cors" }));
+        } catch (err) {
+          console.warn("CDN asset could not be pre-cached:", url, err);
+        }
       }
     })
   );
