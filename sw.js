@@ -1,4 +1,4 @@
-const CACHE_NAME = "aerial-ops-log-v5";
+const CACHE_NAME = "aerial-ops-log-v7";
 const LOCAL_ASSETS = [
   "./",
   "./index.html",
@@ -62,4 +62,3 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
-
